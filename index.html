@@ -1,0 +1,1513 @@
+<!doctype html>
+<html lang="pt-BR">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema de Gerenciamento de RH</title>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+        body {
+            box-sizing: border-box;
+        }
+        
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printArea, #printArea * {
+                visibility: visible;
+            }
+            #printArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+        
+        .loading-spinner {
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #2563eb;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="min-h-full"><!-- Tela de Login -->
+  <div id="loginScreen" class="min-h-full flex items-center justify-center p-6">
+   <div class="bg-white rounded-lg shadow-2xl p-8 w-full max-w-md">
+    <div class="text-center mb-8">
+     <h1 class="text-3xl font-bold text-gray-800 mb-2">🏢 Sistema de RH</h1>
+     <p class="text-gray-600">Faça login para acessar o sistema</p>
+    </div>
+    <form id="loginForm" class="space-y-6">
+     <div><label for="loginUsername" class="block text-sm font-medium mb-2 text-gray-800">Usuário</label> <input type="text" id="loginUsername" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xl font-semibold text-gray-800">
+     </div>
+     <div><label for="loginPassword" class="block text-sm font-medium mb-2 text-gray-800">Senha</label> <input type="password" id="loginPassword" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xl font-semibold text-gray-800">
+     </div><button type="submit" id="btnLogin" class="w-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-colors flex items-center justify-center gap-2"> <span>Entrar no Sistema</span> </button>
+     <div id="loginError" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg text-sm">
+      Usuário ou senha incorretos
+     </div>
+    </form>
+    <div class="mt-6 text-center text-sm text-gray-500">
+     <p>© 2025 Guilherme Pereira - Todos os direitos reservados</p>
+    </div>
+   </div>
+  </div><!-- Sistema Principal -->
+  <div id="app" class="hidden min-h-full p-6"><!-- Header -->
+   <div class="mb-8">
+    <div class="flex items-center justify-between mb-4">
+     <div>
+      <h1 id="mainTitle" class="text-3xl font-bold text-gray-800">Sistema de Gerenciamento de RH</h1>
+      <p class="text-gray-600 mt-1">Gestão completa de funcionários, contracheques e licenças</p>
+      <p id="userInfo" class="text-sm text-blue-600 mt-1 font-medium"></p>
+     </div>
+     <div class="flex items-center gap-4">
+      <div id="logoContainer" class="w-32 h-32 border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center cursor-pointer hover:border-blue-500 transition-colors"><input type="file" id="logoInput" accept="image/png" class="hidden"> <span id="logoPlaceholder" class="text-gray-400 text-sm text-center px-2">Clique para adicionar logo PNG</span> <img id="logoImage" class="hidden w-full h-full object-contain rounded-lg">
+      </div><button id="btnLogout" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"> 🚪 Sair </button>
+     </div>
+    </div>
+    <div class="flex gap-4 flex-wrap"><button id="btnNovoFuncionario" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"> + Novo Funcionário </button> <button id="btnListaFuncionarios" class="bg-gray-600 hover:bg-gray-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"> 📋 Lista de Funcionários </button> <button id="btnSolicitarLicenca" class="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"> 📝 Solicitar Licença </button> <button id="btnLicencasSolicitadas" class="bg-orange-600 hover:bg-orange-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"> ⏳ Licenças Solicitadas </button> <button id="btnFolhasAprovadas" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"> ✅ Folhas Aprovadas </button> <button id="btnFolhasRejeitadas" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"> ❌ Folhas Rejeitadas </button> <button id="btnDadosCorporativos" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"> 🏢 Dados Corporativos </button> <button id="btnGerente" class="bg-teal-600 hover:bg-teal-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"> 👔 Painel do Gerente </button> <button id="btnGerenciarUsuarios" class="bg-yellow-600 hover:bg-yellow-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"> 👥 Gerenciar Usuários </button>
+    </div>
+   </div><!-- Gerenciar Usuários -->
+   <div id="gerenciarUsuarios" class="hidden bg-white rounded-lg shadow-lg p-6 mb-6">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6">👥 Gerenciar Usuários do Sistema</h2><!-- Formulário de Novo Usuário -->
+    <div class="bg-blue-50 border-2 border-blue-200 rounded-lg p-6 mb-6">
+     <h3 class="text-xl font-bold text-gray-800 mb-4">Criar Novo Usuário</h3>
+     <form id="novoUsuarioForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div><label for="novoLogin" class="block text-sm font-medium text-gray-700 mb-1">Login</label> <input type="text" id="novoLogin" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+      </div>
+      <div><label for="novaSenha" class="block text-sm font-medium text-gray-700 mb-1">Senha</label> <input type="password" id="novaSenha" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+      </div>
+      <div class="md:col-span-2"><label for="nomeUsuario" class="block text-sm font-medium text-gray-700 mb-1">Nome Completo</label> <input type="text" id="nomeUsuario" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+      </div>
+      <div class="md:col-span-2 flex gap-4"><button type="submit" id="btnCriarUsuario" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition-colors flex items-center gap-2"> <span>Criar Usuário</span> </button>
+      </div>
+     </form>
+    </div><!-- Lista de Usuários -->
+    <div>
+     <h3 class="text-xl font-bold text-gray-800 mb-4">Usuários Cadastrados</h3>
+     <div id="listaUsuariosContainer" class="space-y-3">
+      <p class="text-gray-500 text-center py-8">Carregando usuários...</p>
+     </div>
+    </div>
+   </div><!-- Formulário de Cadastro -->
+   <div id="formCadastro" class="hidden bg-white rounded-lg shadow-lg p-6 mb-6">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6">Cadastro de Funcionário</h2>
+    <form id="funcionarioForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+     <div><label for="nome" class="block text-sm font-medium text-gray-700 mb-1">Nome Completo</label> <input type="text" id="nome" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div><label for="cpf" class="block text-sm font-medium text-gray-700 mb-1">CPF</label> <input type="text" id="cpf" required placeholder="000.000.000-00" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div><label for="cargo" class="block text-sm font-medium text-gray-700 mb-1">Cargo</label> <input type="text" id="cargo" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div><label for="departamento" class="block text-sm font-medium text-gray-700 mb-1">Departamento</label> <input type="text" id="departamento" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div><label for="salario_base" class="block text-sm font-medium text-gray-700 mb-1">Salário Base (R$)</label> <input type="number" id="salario_base" required step="0.01" min="0" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div><label for="data_admissao" class="block text-sm font-medium text-gray-700 mb-1">Data de Admiss����o</label> <input type="date" id="data_admissao" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div><label for="dependentes" class="block text-sm font-medium text-gray-700 mb-1">Número de Dependentes</label> <input type="number" id="dependentes" value="0" min="0" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div><label for="vale_refeicao" class="block text-sm font-medium text-gray-700 mb-1">Vale Refeição (R$/dia)</label> <input type="number" id="vale_refeicao" value="0" step="0.01" min="0" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div><label for="plano_saude" class="block text-sm font-medium text-gray-700 mb-1">Plano de Saúde (R$)</label> <input type="number" id="plano_saude" value="0" step="0.01" min="0" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div><label for="horas_extras" class="block text-sm font-medium text-gray-700 mb-1">Horas Extras (mês)</label> <input type="number" id="horas_extras" value="0" min="0" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div><label for="faltas" class="block text-sm font-medium text-gray-700 mb-1">Faltas (dias)</label> <input type="number" id="faltas" value="0" min="0" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div class="flex items-center"><input type="checkbox" id="vale_transporte" class="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"> <label for="vale_transporte" class="ml-2 text-sm font-medium text-gray-700">Vale Transporte (6% desconto)</label>
+     </div>
+     <div class="md:col-span-2 flex gap-4 mt-4"><button type="submit" id="btnSalvar" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition-colors flex items-center gap-2"> <span>Salvar Funcionário</span> </button> <button type="button" id="btnCancelar" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-lg font-medium transition-colors"> Cancelar </button>
+     </div>
+    </form>
+   </div><!-- Formulário de Solicitação de Licença -->
+   <div id="formLicenca" class="hidden bg-white rounded-lg shadow-lg p-6 mb-6">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6">Solicitar Licença</h2>
+    <form id="licencaForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+     <div class="md:col-span-2"><label for="funcionario_licenca" class="block text-sm font-medium text-gray-700 mb-1">Selecione o Funcionário</label> <select id="funcionario_licenca" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"> <option value="">Selecione um funcionário</option> </select>
+     </div>
+     <div><label for="tipo_licenca" class="block text-sm font-medium text-gray-700 mb-1">Tipo de Licença</label> <select id="tipo_licenca" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"> <option value="">Selecione o tipo</option> <option value="Férias">Férias</option> <option value="Licença Médica">Licença Médica</option> <option value="Licença Maternidade">Licença Maternidade</option> <option value="Licença Paternidade">Licença Paternidade</option> <option value="Licença sem Vencimento">Licença sem Vencimento</option> <option value="Outro">Outro</option> </select>
+     </div>
+     <div><label for="data_inicio" class="block text-sm font-medium text-gray-700 mb-1">Data de Início</label> <input type="date" id="data_inicio" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div><label for="data_fim" class="block text-sm font-medium text-gray-700 mb-1">Data de Término</label> <input type="date" id="data_fim" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black">
+     </div>
+     <div class="md:col-span-2"><label for="motivo" class="block text-sm font-medium text-gray-700 mb-1">Motivo / Observações</label> <textarea id="motivo" rows="4" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"></textarea>
+     </div>
+     <div class="md:col-span-2 flex gap-4 mt-4"><button type="submit" id="btnSalvarLicenca" class="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2 rounded-lg font-medium transition-colors flex items-center gap-2"> <span>Enviar Solicitação</span> </button> <button type="button" id="btnCancelarLicenca" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-lg font-medium transition-colors"> Cancelar </button>
+     </div>
+    </form>
+   </div><!-- Licenças Solicitadas (Pendentes) -->
+   <div id="licencasSolicitadas" class="hidden bg-white rounded-lg shadow-lg p-6 mb-6">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6">Licenças Solicitadas (Pendentes)</h2>
+    <div id="licencasSolicitadasContainer" class="space-y-4">
+     <p class="text-gray-500 text-center py-8">Nenhuma licença pendente no momento.</p>
+    </div>
+   </div><!-- Folhas Aprovadas -->
+   <div id="folhasAprovadas" class="hidden bg-white rounded-lg shadow-lg p-6 mb-6">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6">Folhas Aprovadas</h2>
+    <div id="folhasAprovadasContainer" class="space-y-4">
+     <p class="text-gray-500 text-center py-8">Nenhuma licença aprovada ainda.</p>
+    </div>
+   </div><!-- Folhas Rejeitadas -->
+   <div id="folhasRejeitadas" class="hidden bg-white rounded-lg shadow-lg p-6 mb-6">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6">Folhas Rejeitadas</h2>
+    <div id="folhasRejeitadasContainer" class="space-y-4">
+     <p class="text-gray-500 text-center py-8">Nenhuma licença rejeitada.</p>
+    </div>
+   </div><!-- Painel do Gerente -->
+   <div id="painelGerente" class="hidden bg-white rounded-lg shadow-lg p-6 mb-6">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6">👔 Painel do Gerente</h2><!-- Pedidos de Licença -->
+    <div class="mb-8">
+     <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">📝 Pedidos de Licença Pendentes</h3>
+     <div id="gerenteLicencasPendentes" class="space-y-4">
+      <p class="text-gray-500 text-center py-8">Nenhum pedido de licença pendente.</p>
+     </div>
+    </div><!-- A Equipe Sai -->
+    <div class="mb-8">
+     <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">🚪 A Equipe Sai (Licenças Aprovadas Ativas)</h3>
+     <div id="gerenteEquipeSai" class="space-y-4">
+      <p class="text-gray-500 text-center py-8">Nenhum funcionário em licença no momento.</p>
+     </div>
+    </div><!-- Folhas Rejeitadas -->
+    <div>
+     <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">❌ Folhas Rejeitadas</h3>
+     <div id="gerenteFolhasRejeitadas" class="space-y-4">
+      <p class="text-gray-500 text-center py-8">Nenhuma licença rejeitada.</p>
+     </div>
+    </div>
+   </div><!-- Dados Corporativos -->
+   <div id="dadosCorporativos" class="hidden bg-white rounded-lg shadow-lg p-6 mb-6">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6">Dados Corporativos</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+     <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg p-6 text-white shadow-lg">
+      <div class="flex items-center justify-between">
+       <div>
+        <p class="text-blue-100 text-sm font-medium">Total de Funcionários</p>
+        <p id="totalFuncionarios" class="text-4xl font-bold mt-2">0</p>
+       </div>
+       <div class="text-5xl opacity-20">
+        👥
+       </div>
+      </div>
+     </div>
+     <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-lg p-6 text-white shadow-lg">
+      <div class="flex items-center justify-between">
+       <div>
+        <p class="text-green-100 text-sm font-medium">Folha de Pagamento Total</p>
+        <p id="folhaPagamento" class="text-4xl font-bold mt-2">R$ 0,00</p>
+       </div>
+       <div class="text-5xl opacity-20">
+        💰
+       </div>
+      </div>
+     </div>
+     <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg p-6 text-white shadow-lg">
+      <div class="flex items-center justify-between">
+       <div>
+        <p class="text-purple-100 text-sm font-medium">Total INSS (Empresa)</p>
+        <p id="totalINSS" class="text-4xl font-bold mt-2">R$ 0,00</p>
+       </div>
+       <div class="text-5xl opacity-20">
+        📊
+       </div>
+      </div>
+     </div>
+     <div class="bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg p-6 text-white shadow-lg">
+      <div class="flex items-center justify-between">
+       <div>
+        <p class="text-orange-100 text-sm font-medium">Total FGTS (8%)</p>
+        <p id="totalFGTS" class="text-4xl font-bold mt-2">R$ 0,00</p>
+       </div>
+       <div class="text-5xl opacity-20">
+        🏦
+       </div>
+      </div>
+     </div>
+    </div>
+    <div class="bg-gray-50 rounded-lg p-6 mb-6">
+     <h3 class="text-xl font-bold text-gray-800 mb-4">Distribuição por Departamento</h3>
+     <div id="departamentosContainer" class="space-y-3">
+      <p class="text-gray-500 text-center py-4">Nenhum dado disponível</p>
+     </div>
+    </div>
+    <div class="bg-gray-50 rounded-lg p-6">
+     <h3 class="text-xl font-bold text-gray-800 mb-4">Estatísticas Gerais</h3>
+     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="bg-white rounded-lg p-4 border border-gray-200">
+       <p class="text-gray-600 text-sm">Salário Médio</p>
+       <p id="salarioMedio" class="text-2xl font-bold text-gray-800 mt-1">R$ 0,00</p>
+      </div>
+      <div class="bg-white rounded-lg p-4 border border-gray-200">
+       <p class="text-gray-600 text-sm">Total Horas Extras</p>
+       <p id="totalHorasExtras" class="text-2xl font-bold text-gray-800 mt-1">0h</p>
+      </div>
+      <div class="bg-white rounded-lg p-4 border border-gray-200">
+       <p class="text-gray-600 text-sm">Total Benefícios</p>
+       <p id="totalBeneficios" class="text-2xl font-bold text-gray-800 mt-1">R$ 0,00</p>
+      </div>
+     </div>
+    </div>
+   </div><!-- Lista de Funcionários -->
+   <div id="listaFuncionarios" class="bg-white rounded-lg shadow-lg p-6">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6">Funcionários Cadastrados</h2>
+    <div id="funcionariosContainer" class="space-y-4">
+     <p class="text-gray-500 text-center py-8">Nenhum funcionário cadastrado ainda. Clique em "Novo Funcionário" para começar.</p>
+    </div>
+   </div><!-- Área de Impressão do Contracheque -->
+   <div id="printArea" class="hidden"></div><!-- Copyright -->
+   <div class="mt-8 text-center text-gray-600 text-sm">
+    <p>© 2025 Guilherme Pereira - Todos os direitos reservados</p>
+   </div>
+  </div>
+  <script>
+        const defaultConfig = {
+            background_color: "#0f172a",
+            surface_color: "#1e293b",
+            text_color: "#f1f5f9",
+            primary_action_color: "#3b82f6",
+            secondary_action_color: "#64748b",
+            font_family: "system-ui",
+            font_size: 16,
+            company_name: "Minha Empresa LTDA",
+            company_cnpj: "00.000.000/0000-00",
+            footer_text: "Contracheque gerado automaticamente pelo Sistema de RH"
+        };
+
+        let currentRecordCount = 0;
+        let logoDataUrl = null;
+        let allData = [];
+        let currentUser = null;
+
+        // Usuário padrão
+        const DEFAULT_USER = {
+            login: 'admin',
+            senha: '124578',
+            nome: 'Administrador'
+        };
+
+        const dataHandler = {
+            onDataChanged(data) {
+                allData = data;
+                currentRecordCount = data.length;
+                const funcionarios = data.filter(item => item.tipo === 'funcionario');
+                const licencas = data.filter(item => item.tipo === 'licenca');
+                const usuarios = data.filter(item => item.tipo === 'usuario');
+                
+                renderFuncionarios(funcionarios);
+                renderLicencas(licencas);
+                atualizarSelectFuncionarios(funcionarios);
+                renderUsuarios(usuarios);
+            }
+        };
+
+        async function init() {
+            if (window.dataSdk) {
+                const result = await window.dataSdk.init(dataHandler);
+                if (!result.isOk) {
+                    console.error("Erro ao inicializar Data SDK");
+                }
+            }
+
+            if (window.elementSdk) {
+                window.elementSdk.init({
+                    defaultConfig,
+                    onConfigChange: async (config) => {
+                        applyStyles(config);
+                    },
+                    mapToCapabilities: (config) => ({
+                        recolorables: [
+                            {
+                                get: () => config.background_color || defaultConfig.background_color,
+                                set: (value) => {
+                                    config.background_color = value;
+                                    window.elementSdk.setConfig({ background_color: value });
+                                }
+                            },
+                            {
+                                get: () => config.surface_color || defaultConfig.surface_color,
+                                set: (value) => {
+                                    config.surface_color = value;
+                                    window.elementSdk.setConfig({ surface_color: value });
+                                }
+                            },
+                            {
+                                get: () => config.text_color || defaultConfig.text_color,
+                                set: (value) => {
+                                    config.text_color = value;
+                                    window.elementSdk.setConfig({ text_color: value });
+                                }
+                            },
+                            {
+                                get: () => config.primary_action_color || defaultConfig.primary_action_color,
+                                set: (value) => {
+                                    config.primary_action_color = value;
+                                    window.elementSdk.setConfig({ primary_action_color: value });
+                                }
+                            },
+                            {
+                                get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+                                set: (value) => {
+                                    config.secondary_action_color = value;
+                                    window.elementSdk.setConfig({ secondary_action_color: value });
+                                }
+                            }
+                        ],
+                        borderables: [],
+                        fontEditable: {
+                            get: () => config.font_family || defaultConfig.font_family,
+                            set: (value) => {
+                                config.font_family = value;
+                                window.elementSdk.setConfig({ font_family: value });
+                            }
+                        },
+                        fontSizeable: {
+                            get: () => config.font_size || defaultConfig.font_size,
+                            set: (value) => {
+                                config.font_size = value;
+                                window.elementSdk.setConfig({ font_size: value });
+                            }
+                        }
+                    }),
+                    mapToEditPanelValues: (config) => new Map([
+                        ["company_name", config.company_name || defaultConfig.company_name],
+                        ["company_cnpj", config.company_cnpj || defaultConfig.company_cnpj],
+                        ["footer_text", config.footer_text || defaultConfig.footer_text]
+                    ])
+                });
+            }
+
+            setupEventListeners();
+            applyStyles(window.elementSdk?.config || defaultConfig);
+        }
+
+        function applyStyles(config) {
+            const customFont = config.font_family || defaultConfig.font_family;
+            const baseSize = config.font_size || defaultConfig.font_size;
+            const bgColor = config.background_color || defaultConfig.background_color;
+            const surfaceColor = config.surface_color || defaultConfig.surface_color;
+            const textColor = config.text_color || defaultConfig.text_color;
+            const primaryColor = config.primary_action_color || defaultConfig.primary_action_color;
+            const secondaryColor = config.secondary_action_color || defaultConfig.secondary_action_color;
+
+            document.body.style.fontFamily = `${customFont}, system-ui, -apple-system, sans-serif`;
+            document.body.style.backgroundColor = bgColor;
+            document.body.style.color = textColor;
+
+            const mainTitle = document.getElementById('mainTitle');
+            if (mainTitle) {
+                mainTitle.style.fontSize = `${baseSize * 1.875}px`;
+                mainTitle.style.color = textColor;
+            }
+
+            const surfaces = document.querySelectorAll('#formCadastro, #listaFuncionarios, #formLicenca, #licencasSolicitadas, #folhasAprovadas, #folhasRejeitadas, #dadosCorporativos, #gerenciarUsuarios, #painelGerente');
+            surfaces.forEach(surface => {
+                surface.style.backgroundColor = surfaceColor;
+            });
+
+            const primaryButtons = document.querySelectorAll('#btnNovoFuncionario, #btnSalvar, #btnSalvarLicenca, #btnLogin, #btnCriarUsuario');
+            primaryButtons.forEach(btn => {
+                btn.style.backgroundColor = primaryColor;
+                btn.style.fontSize = `${baseSize}px`;
+            });
+
+            const secondaryButtons = document.querySelectorAll('#btnListaFuncionarios, #btnCancelar, #btnCancelarLicenca');
+            secondaryButtons.forEach(btn => {
+                btn.style.backgroundColor = secondaryColor;
+                btn.style.fontSize = `${baseSize}px`;
+            });
+
+            const labels = document.querySelectorAll('label');
+            labels.forEach(label => {
+                label.style.fontSize = `${baseSize * 0.875}px`;
+                label.style.color = textColor;
+            });
+
+            const inputs = document.querySelectorAll('input, select, textarea');
+            inputs.forEach(input => {
+                input.style.fontSize = `${baseSize}px`;
+            });
+        }
+
+        function setupEventListeners() {
+            // Login
+            document.getElementById('loginForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await fazerLogin();
+            });
+
+            // Logout
+            document.getElementById('btnLogout').addEventListener('click', () => {
+                currentUser = null;
+                document.getElementById('loginScreen').classList.remove('hidden');
+                document.getElementById('app').classList.add('hidden');
+                document.getElementById('loginUsername').value = '';
+                document.getElementById('loginPassword').value = '';
+                document.getElementById('loginError').classList.add('hidden');
+            });
+
+            // Gerenciar Usuários
+            document.getElementById('btnGerenciarUsuarios').addEventListener('click', () => {
+                mostrarSecao('gerenciarUsuarios');
+            });
+
+            document.getElementById('novoUsuarioForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await criarNovoUsuario();
+            });
+
+            document.getElementById('btnNovoFuncionario').addEventListener('click', () => {
+                mostrarSecao('formCadastro');
+                document.getElementById('funcionarioForm').reset();
+            });
+
+            document.getElementById('btnListaFuncionarios').addEventListener('click', () => {
+                mostrarSecao('listaFuncionarios');
+            });
+
+            document.getElementById('btnSolicitarLicenca').addEventListener('click', () => {
+                mostrarSecao('formLicenca');
+                document.getElementById('licencaForm').reset();
+            });
+
+            document.getElementById('btnLicencasSolicitadas').addEventListener('click', () => {
+                mostrarSecao('licencasSolicitadas');
+            });
+
+            document.getElementById('btnFolhasAprovadas').addEventListener('click', () => {
+                mostrarSecao('folhasAprovadas');
+            });
+
+            document.getElementById('btnFolhasRejeitadas').addEventListener('click', () => {
+                mostrarSecao('folhasRejeitadas');
+            });
+
+            document.getElementById('btnDadosCorporativos').addEventListener('click', async () => {
+                mostrarSecao('dadosCorporativos');
+                await atualizarDadosCorporativos();
+            });
+
+            document.getElementById('btnGerente').addEventListener('click', () => {
+                mostrarSecao('painelGerente');
+                renderPainelGerente();
+            });
+
+            document.getElementById('btnCancelar').addEventListener('click', () => {
+                mostrarSecao('listaFuncionarios');
+            });
+
+            document.getElementById('btnCancelarLicenca').addEventListener('click', () => {
+                mostrarSecao('listaFuncionarios');
+            });
+
+            document.getElementById('funcionarioForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await salvarFuncionario();
+            });
+
+            document.getElementById('licencaForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await salvarLicenca();
+            });
+
+            document.getElementById('logoContainer').addEventListener('click', () => {
+                document.getElementById('logoInput').click();
+            });
+
+            document.getElementById('logoInput').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file && file.type === 'image/png') {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        logoDataUrl = event.target.result;
+                        document.getElementById('logoImage').src = logoDataUrl;
+                        document.getElementById('logoImage').classList.remove('hidden');
+                        document.getElementById('logoPlaceholder').classList.add('hidden');
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        async function fazerLogin() {
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+            const btnLogin = document.getElementById('btnLogin');
+            const errorDiv = document.getElementById('loginError');
+
+            btnLogin.disabled = true;
+            btnLogin.innerHTML = '<div class="loading-spinner"></div><span>Verificando...</span>';
+            errorDiv.classList.add('hidden');
+
+            // Simular delay de autenticação
+            await new Promise(resolve => setTimeout(resolve, 500));
+
+            // Verificar usuário padrão
+            if (username === DEFAULT_USER.login && password === DEFAULT_USER.senha) {
+                currentUser = DEFAULT_USER;
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('app').classList.remove('hidden');
+                document.getElementById('userInfo').textContent = `👤 Logado como: ${currentUser.nome}`;
+                mostrarSecao('listaFuncionarios');
+                btnLogin.disabled = false;
+                btnLogin.innerHTML = '<span>Entrar no Sistema</span>';
+                return;
+            }
+
+            // Verificar usuários cadastrados
+            const usuarios = allData.filter(item => item.tipo === 'usuario');
+            const usuarioEncontrado = usuarios.find(u => u.login === username && u.senha === password);
+
+            if (usuarioEncontrado) {
+                currentUser = usuarioEncontrado;
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('app').classList.remove('hidden');
+                document.getElementById('userInfo').textContent = `👤 Logado como: ${currentUser.nome}`;
+                mostrarSecao('listaFuncionarios');
+            } else {
+                errorDiv.classList.remove('hidden');
+            }
+
+            btnLogin.disabled = false;
+            btnLogin.innerHTML = '<span>Entrar no Sistema</span>';
+        }
+
+        async function criarNovoUsuario() {
+            if (currentRecordCount >= 999) {
+                showMessage("Limite máximo de 999 registros atingido. Por favor, remova alguns registros primeiro.", "error");
+                return;
+            }
+
+            const login = document.getElementById('novoLogin').value;
+            const senha = document.getElementById('novaSenha').value;
+            const nome = document.getElementById('nomeUsuario').value;
+
+            // Verificar se o login já existe
+            const usuarios = allData.filter(item => item.tipo === 'usuario');
+            const loginExiste = usuarios.some(u => u.login === login) || login === DEFAULT_USER.login;
+
+            if (loginExiste) {
+                showMessage("Este login já está em uso. Escolha outro.", "error");
+                return;
+            }
+
+            const btnCriar = document.getElementById('btnCriarUsuario');
+            const originalContent = btnCriar.innerHTML;
+            btnCriar.disabled = true;
+            btnCriar.innerHTML = '<div class="loading-spinner"></div><span>Criando...</span>';
+
+            const novoUsuario = {
+                tipo: 'usuario',
+                id: Date.now().toString(),
+                login: login,
+                senha: senha,
+                nome: nome,
+                created_at: new Date().toISOString()
+            };
+
+            if (window.dataSdk) {
+                const result = await window.dataSdk.create(novoUsuario);
+                
+                btnCriar.disabled = false;
+                btnCriar.innerHTML = originalContent;
+
+                if (result.isOk) {
+                    document.getElementById('novoUsuarioForm').reset();
+                    showMessage("Usuário criado com sucesso!", "success");
+                } else {
+                    showMessage("Erro ao criar usuário. Tente novamente.", "error");
+                }
+            }
+        }
+
+        function renderUsuarios(usuarios) {
+            const container = document.getElementById('listaUsuariosContainer');
+            
+            // Adicionar usuário padrão à lista
+            let usuariosHTML = `
+                <div class="border-2 border-blue-300 bg-blue-50 rounded-lg p-4">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h4 class="text-lg font-bold text-gray-800">${DEFAULT_USER.nome}</h4>
+                            <p class="text-gray-600">Login: ${DEFAULT_USER.login}</p>
+                            <span class="inline-block bg-blue-600 text-white px-2 py-1 rounded text-xs font-medium mt-2">Usuário Padrão</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            if (usuarios.length === 0) {
+                container.innerHTML = usuariosHTML + '<p class="text-gray-500 text-center py-4 mt-4">Nenhum usuário adicional cadastrado.</p>';
+                return;
+            }
+
+            usuariosHTML += usuarios.map(user => `
+                <div class="border border-gray-200 rounded-lg p-4" data-id="${user.id}">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h4 class="text-lg font-bold text-gray-800">${user.nome}</h4>
+                            <p class="text-gray-600">Login: ${user.login}</p>
+                            <p class="text-gray-500 text-sm">Criado em: ${new Date(user.created_at).toLocaleDateString('pt-BR')}</p>
+                        </div>
+                        <button onclick="confirmarExclusaoUsuario('${user.id}')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                            🗑�� Excluir
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = usuariosHTML;
+        }
+
+        async function confirmarExclusaoUsuario(userId) {
+            const usuario = allData.find(item => item.id === userId && item.tipo === 'usuario');
+            if (!usuario) return;
+
+            const card = document.querySelector(`#listaUsuariosContainer [data-id="${userId}"]`);
+            const buttonDiv = card.querySelector('button');
+            
+            const parentDiv = buttonDiv.parentElement;
+            parentDiv.innerHTML = `
+                <button onclick="excluirUsuario('${userId}')" class="bg-red-700 hover:bg-red-800 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors mr-2">
+                    ✓ Confirmar
+                </button>
+                <button onclick="cancelarExclusaoUsuario('${userId}')" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                    ✗ Cancelar
+                </button>
+            `;
+        }
+
+        async function excluirUsuario(userId) {
+            const usuario = allData.find(item => item.id === userId && item.tipo === 'usuario');
+            if (!usuario || !window.dataSdk) return;
+
+            const card = document.querySelector(`#listaUsuariosContainer [data-id="${userId}"]`);
+            const parentDiv = card.querySelector('div:last-child');
+            parentDiv.innerHTML = '<div class="loading-spinner"></div>';
+
+            const result = await window.dataSdk.delete(usuario);
+            
+            if (result.isOk) {
+                showMessage("Usuário excluído com sucesso!", "success");
+            } else {
+                showMessage("Erro ao excluir usuário. Tente novamente.", "error");
+                cancelarExclusaoUsuario(userId);
+            }
+        }
+
+        function cancelarExclusaoUsuario(userId) {
+            const card = document.querySelector(`#listaUsuariosContainer [data-id="${userId}"]`);
+            const parentDiv = card.querySelector('div:last-child');
+            
+            parentDiv.innerHTML = `
+                <button onclick="confirmarExclusaoUsuario('${userId}')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                    🗑️ Excluir
+                </button>
+            `;
+        }
+
+        function mostrarSecao(secaoId) {
+            const secoes = ['formCadastro', 'listaFuncionarios', 'formLicenca', 'licencasSolicitadas', 'folhasAprovadas', 'folhasRejeitadas', 'dadosCorporativos', 'painelGerente', 'gerenciarUsuarios'];
+            secoes.forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(secaoId).classList.remove('hidden');
+        }
+
+        async function salvarFuncionario() {
+            if (currentRecordCount >= 999) {
+                showMessage("Limite máximo de 999 registros atingido. Por favor, remova alguns registros primeiro.", "error");
+                return;
+            }
+
+            const btnSalvar = document.getElementById('btnSalvar');
+            const originalContent = btnSalvar.innerHTML;
+            btnSalvar.disabled = true;
+            btnSalvar.innerHTML = '<div class="loading-spinner"></div><span>Salvando...</span>';
+
+            const funcionario = {
+                tipo: 'funcionario',
+                id: Date.now().toString(),
+                nome: document.getElementById('nome').value,
+                cpf: document.getElementById('cpf').value,
+                cargo: document.getElementById('cargo').value,
+                departamento: document.getElementById('departamento').value,
+                salario_base: parseFloat(document.getElementById('salario_base').value),
+                data_admissao: document.getElementById('data_admissao').value,
+                dependentes: parseInt(document.getElementById('dependentes').value),
+                vale_transporte: document.getElementById('vale_transporte').checked,
+                vale_refeicao: parseFloat(document.getElementById('vale_refeicao').value),
+                plano_saude: parseFloat(document.getElementById('plano_saude').value),
+                horas_extras: parseFloat(document.getElementById('horas_extras').value),
+                faltas: parseFloat(document.getElementById('faltas').value),
+                created_at: new Date().toISOString()
+            };
+
+            if (window.dataSdk) {
+                const result = await window.dataSdk.create(funcionario);
+                
+                btnSalvar.disabled = false;
+                btnSalvar.innerHTML = originalContent;
+
+                if (result.isOk) {
+                    document.getElementById('funcionarioForm').reset();
+                    mostrarSecao('listaFuncionarios');
+                    showMessage("Funcionário cadastrado com sucesso!", "success");
+                } else {
+                    showMessage("Erro ao salvar funcionário. Tente novamente.", "error");
+                }
+            }
+        }
+
+        async function salvarLicenca() {
+            if (currentRecordCount >= 999) {
+                showMessage("Limite máximo de 999 registros atingido. Por favor, remova alguns registros primeiro.", "error");
+                return;
+            }
+
+            const funcionarioId = document.getElementById('funcionario_licenca').value;
+            if (!funcionarioId) {
+                showMessage("Por favor, selecione um funcionário.", "error");
+                return;
+            }
+
+            const funcionario = allData.find(item => item.id === funcionarioId && item.tipo === 'funcionario');
+            if (!funcionario) {
+                showMessage("Funcion��rio não encontrado.", "error");
+                return;
+            }
+
+            const btnSalvar = document.getElementById('btnSalvarLicenca');
+            const originalContent = btnSalvar.innerHTML;
+            btnSalvar.disabled = true;
+            btnSalvar.innerHTML = '<div class="loading-spinner"></div><span>Enviando...</span>';
+
+            const licenca = {
+                tipo: 'licenca',
+                id: Date.now().toString(),
+                nome: funcionario.nome,
+                cargo: funcionario.cargo,
+                departamento: funcionario.departamento,
+                cpf: funcionario.cpf,
+                tipo_licenca: document.getElementById('tipo_licenca').value,
+                data_inicio: document.getElementById('data_inicio').value,
+                data_fim: document.getElementById('data_fim').value,
+                motivo: document.getElementById('motivo').value,
+                status: 'pendente',
+                created_at: new Date().toISOString()
+            };
+
+            if (window.dataSdk) {
+                const result = await window.dataSdk.create(licenca);
+                
+                btnSalvar.disabled = false;
+                btnSalvar.innerHTML = originalContent;
+
+                if (result.isOk) {
+                    document.getElementById('licencaForm').reset();
+                    mostrarSecao('licencasSolicitadas');
+                    showMessage("Solicitação de licença enviada com sucesso!", "success");
+                } else {
+                    showMessage("Erro ao enviar solicitação. Tente novamente.", "error");
+                }
+            }
+        }
+
+        function atualizarSelectFuncionarios(funcionarios) {
+            const select = document.getElementById('funcionario_licenca');
+            select.innerHTML = '<option value="">Selecione um funcionário</option>';
+            
+            funcionarios.forEach(func => {
+                const option = document.createElement('option');
+                option.value = func.id;
+                option.textContent = `${func.nome} - ${func.cargo}`;
+                select.appendChild(option);
+            });
+        }
+
+        function renderFuncionarios(funcionarios) {
+            const container = document.getElementById('funcionariosContainer');
+            
+            if (funcionarios.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8">Nenhum funcionário cadastrado ainda. Clique em "Novo Funcionário" para começar.</p>';
+                return;
+            }
+
+            container.innerHTML = funcionarios.map(func => `
+                <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow" data-id="${func.id}">
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <h3 class="text-lg font-bold text-gray-800">${func.nome}</h3>
+                            <p class="text-gray-600">${func.cargo} - ${func.departamento}</p>
+                            <p class="text-gray-500 text-sm">CPF: ${func.cpf}</p>
+                            <p class="text-green-600 font-semibold mt-2">Salário Base: R$ ${func.salario_base.toFixed(2)}</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="gerarContracheque('${func.id}')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                                📄 Contracheque
+                            </button>
+                            <button onclick="confirmarExclusao('${func.id}')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                                🗑️ Excluir
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderLicencas(licencas) {
+            const pendentes = licencas.filter(l => l.status === 'pendente');
+            const aprovadas = licencas.filter(l => l.status === 'aprovada');
+            const rejeitadas = licencas.filter(l => l.status === 'rejeitada');
+
+            renderLicencasPendentes(pendentes);
+            renderLicencasAprovadas(aprovadas);
+            renderLicencasRejeitadas(rejeitadas);
+        }
+
+        function renderLicencasPendentes(licencas) {
+            const container = document.getElementById('licencasSolicitadasContainer');
+            
+            if (licencas.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8">Nenhuma licença pendente no momento.</p>';
+                return;
+            }
+
+            container.innerHTML = licencas.map(lic => {
+                const dataInicio = new Date(lic.data_inicio).toLocaleDateString('pt-BR');
+                const dataFim = new Date(lic.data_fim).toLocaleDateString('pt-BR');
+                const dias = Math.ceil((new Date(lic.data_fim) - new Date(lic.data_inicio)) / (1000 * 60 * 60 * 24)) + 1;
+                
+                return `
+                    <div class="border-2 border-orange-300 bg-orange-50 rounded-lg p-4" data-id="${lic.id}">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex-1">
+                                <h3 class="text-lg font-bold text-gray-800">${lic.nome}</h3>
+                                <p class="text-gray-600">${lic.cargo} - ${lic.departamento}</p>
+                                <p class="text-gray-500 text-sm">CPF: ${lic.cpf}</p>
+                            </div>
+                            <span class="bg-orange-500 text-white px-3 py-1 rounded-full text-sm font-medium">⏳ Pendente</span>
+                        </div>
+                        <div class="bg-white rounded-lg p-3 mb-3">
+                            <p class="text-sm text-gray-600"><strong>Tipo:</strong> ${lic.tipo_licenca}</p>
+                            <p class="text-sm text-gray-600"><strong>Período:</strong> ${dataInicio} até ${dataFim} (${dias} dias)</p>
+                            ${lic.motivo ? `<p class="text-sm text-gray-600 mt-2"><strong>Motivo:</strong> ${lic.motivo}</p>` : ''}
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="aprovarLicenca('${lic.id}')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex-1">
+                                ✅ Aprovar
+                            </button>
+                            <button onclick="rejeitarLicenca('${lic.id}')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex-1">
+                                ❌ Rejeitar
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderLicencasAprovadas(licencas) {
+            const container = document.getElementById('folhasAprovadasContainer');
+            
+            if (licencas.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8">Nenhuma licença aprovada ainda.</p>';
+                return;
+            }
+
+            container.innerHTML = licencas.map(lic => {
+                const dataInicio = new Date(lic.data_inicio).toLocaleDateString('pt-BR');
+                const dataFim = new Date(lic.data_fim).toLocaleDateString('pt-BR');
+                const dias = Math.ceil((new Date(lic.data_fim) - new Date(lic.data_inicio)) / (1000 * 60 * 60 * 24)) + 1;
+                
+                return `
+                    <div class="border-2 border-green-300 bg-green-50 rounded-lg p-4" data-id="${lic.id}">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex-1">
+                                <h3 class="text-lg font-bold text-gray-800">${lic.nome}</h3>
+                                <p class="text-gray-600">${lic.cargo} - ${lic.departamento}</p>
+                                <p class="text-gray-500 text-sm">CPF: ${lic.cpf}</p>
+                            </div>
+                            <span class="bg-green-600 text-white px-3 py-1 rounded-full text-sm font-medium">✅ Aprovada</span>
+                        </div>
+                        <div class="bg-white rounded-lg p-3">
+                            <p class="text-sm text-gray-600"><strong>Tipo:</strong> ${lic.tipo_licenca}</p>
+                            <p class="text-sm text-gray-600"><strong>Período:</strong> ${dataInicio} até ${dataFim} (${dias} dias)</p>
+                            ${lic.motivo ? `<p class="text-sm text-gray-600 mt-2"><strong>Motivo:</strong> ${lic.motivo}</p>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderLicencasRejeitadas(licencas) {
+            const container = document.getElementById('folhasRejeitadasContainer');
+            
+            if (licencas.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8">Nenhuma licença rejeitada.</p>';
+                return;
+            }
+
+            container.innerHTML = licencas.map(lic => {
+                const dataInicio = new Date(lic.data_inicio).toLocaleDateString('pt-BR');
+                const dataFim = new Date(lic.data_fim).toLocaleDateString('pt-BR');
+                const dias = Math.ceil((new Date(lic.data_fim) - new Date(lic.data_inicio)) / (1000 * 60 * 60 * 24)) + 1;
+                
+                return `
+                    <div class="border-2 border-red-300 bg-red-50 rounded-lg p-4" data-id="${lic.id}">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex-1">
+                                <h3 class="text-lg font-bold text-gray-800">${lic.nome}</h3>
+                                <p class="text-gray-600">${lic.cargo} - ${lic.departamento}</p>
+                                <p class="text-gray-500 text-sm">CPF: ${lic.cpf}</p>
+                            </div>
+                            <span class="bg-red-600 text-white px-3 py-1 rounded-full text-sm font-medium">❌ Rejeitada</span>
+                        </div>
+                        <div class="bg-white rounded-lg p-3">
+                            <p class="text-sm text-gray-600"><strong>Tipo:</strong> ${lic.tipo_licenca}</p>
+                            <p class="text-sm text-gray-600"><strong>Período:</strong> ${dataInicio} até ${dataFim} (${dias} dias)</p>
+                            ${lic.motivo ? `<p class="text-sm text-gray-600 mt-2"><strong>Motivo:</strong> ${lic.motivo}</p>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function aprovarLicenca(licencaId) {
+            const licenca = allData.find(item => item.id === licencaId && item.tipo === 'licenca');
+            if (!licenca || !window.dataSdk) return;
+
+            const card = document.querySelector(`#licencasSolicitadas [data-id="${licencaId}"]`);
+            const buttonsDiv = card.querySelector('.flex.gap-2');
+            buttonsDiv.innerHTML = '<div class="loading-spinner mx-auto"></div>';
+
+            licenca.status = 'aprovada';
+            const result = await window.dataSdk.update(licenca);
+            
+            if (result.isOk) {
+                showMessage("Licença aprovada com sucesso!", "success");
+            } else {
+                showMessage("Erro ao aprovar licença. Tente novamente.", "error");
+                licenca.status = 'pendente';
+            }
+        }
+
+        async function rejeitarLicenca(licencaId) {
+            const licenca = allData.find(item => item.id === licencaId && item.tipo === 'licenca');
+            if (!licenca || !window.dataSdk) return;
+
+            const card = document.querySelector(`#licencasSolicitadas [data-id="${licencaId}"]`);
+            const buttonsDiv = card.querySelector('.flex.gap-2');
+            buttonsDiv.innerHTML = '<div class="loading-spinner mx-auto"></div>';
+
+            licenca.status = 'rejeitada';
+            const result = await window.dataSdk.update(licenca);
+            
+            if (result.isOk) {
+                showMessage("Licença rejeitada.", "success");
+            } else {
+                showMessage("Erro ao rejeitar licença. Tente novamente.", "error");
+                licenca.status = 'pendente';
+            }
+        }
+
+        function calcularINSS(salario) {
+            if (salario <= 1412.00) {
+                return salario * 0.075;
+            } else if (salario <= 2666.68) {
+                return 1412.00 * 0.075 + (salario - 1412.00) * 0.09;
+            } else if (salario <= 4000.03) {
+                return 1412.00 * 0.075 + (2666.68 - 1412.00) * 0.09 + (salario - 2666.68) * 0.12;
+            } else if (salario <= 7786.02) {
+                return 1412.00 * 0.075 + (2666.68 - 1412.00) * 0.09 + (4000.03 - 2666.68) * 0.12 + (salario - 4000.03) * 0.14;
+            } else {
+                return 1412.00 * 0.075 + (2666.68 - 1412.00) * 0.09 + (4000.03 - 2666.68) * 0.12 + (7786.02 - 4000.03) * 0.14;
+            }
+        }
+
+        function calcularIRRF(salarioBase, inss, dependentes) {
+            const deducaoDependente = 189.59;
+            const baseCalculo = salarioBase - inss - (dependentes * deducaoDependente);
+            
+            if (baseCalculo <= 2259.20) {
+                return 0;
+            } else if (baseCalculo <= 2826.65) {
+                return baseCalculo * 0.075 - 169.44;
+            } else if (baseCalculo <= 3751.05) {
+                return baseCalculo * 0.15 - 381.44;
+            } else if (baseCalculo <= 4664.68) {
+                return baseCalculo * 0.225 - 662.77;
+            } else {
+                return baseCalculo * 0.275 - 896.00;
+            }
+        }
+
+        async function gerarContracheque(funcionarioId) {
+            const funcionario = allData.find(item => item.id === funcionarioId && item.tipo === 'funcionario');
+            
+            if (!funcionario) return;
+
+            const config = window.elementSdk?.config || defaultConfig;
+            const salarioBase = funcionario.salario_base;
+            const valorHoraExtra = (salarioBase / 220) * 1.5;
+            const totalHorasExtras = valorHoraExtra * funcionario.horas_extras;
+            const descontoFaltas = (salarioBase / 30) * funcionario.faltas;
+            const valeRefeicaoMensal = funcionario.vale_refeicao * 22;
+            
+            const proventos = salarioBase + totalHorasExtras + valeRefeicaoMensal;
+            
+            const inss = calcularINSS(salarioBase);
+            const irrf = calcularIRRF(salarioBase, inss, funcionario.dependentes);
+            const valeTransporte = funcionario.vale_transporte ? salarioBase * 0.06 : 0;
+            
+            const descontos = inss + irrf + valeTransporte + funcionario.plano_saude + descontoFaltas;
+            const salarioLiquido = proventos - descontos;
+
+            const mes = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+
+            const printArea = document.getElementById('printArea');
+            printArea.innerHTML = `
+                <div style="font-family: ${config.font_family || defaultConfig.font_family}, Arial, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; background: white;">
+                    <div style="border: 2px solid #333; padding: 30px;">
+                        ${logoDataUrl ? `<div style="text-align: center; margin-bottom: 20px;"><img src="${logoDataUrl}" style="max-width: 150px; max-height: 80px;"></div>` : ''}
+                        <div style="text-align: center; margin-bottom: 30px;">
+                            <h1 style="font-size: 24px; margin: 0; color: #333;">CONTRACHEQUE</h1>
+                            <p style="font-size: 14px; margin: 5px 0; color: #666;">${config.company_name || defaultConfig.company_name}</p>
+                            <p style="font-size: 12px; margin: 5px 0; color: #666;">CNPJ: ${config.company_cnpj || defaultConfig.company_cnpj}</p>
+                            <p style="font-size: 14px; margin: 10px 0; font-weight: bold; text-transform: capitalize;">${mes}</p>
+                        </div>
+                        
+                        <div style="margin-bottom: 20px; padding: 15px; background: #f5f5f5; border-radius: 5px;">
+                            <p style="margin: 5px 0;"><strong>Funcionário:</strong> ${funcionario.nome}</p>
+                            <p style="margin: 5px 0;"><strong>CPF:</strong> ${funcionario.cpf}</p>
+                            <p style="margin: 5px 0;"><strong>Cargo:</strong> ${funcionario.cargo}</p>
+                            <p style="margin: 5px 0;"><strong>Departamento:</strong> ${funcionario.departamento}</p>
+                            <p style="margin: 5px 0;"><strong>Data de Admissão:</strong> ${new Date(funcionario.data_admissao).toLocaleDateString('pt-BR')}</p>
+                        </div>
+
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+                            <thead>
+                                <tr style="background: #333; color: white;">
+                                    <th style="padding: 10px; text-align: left; border: 1px solid #333;">PROVENTOS</th>
+                                    <th style="padding: 10px; text-align: right; border: 1px solid #333;">VALOR (R$)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td style="padding: 8px; border: 1px solid #ddd;">Salário Base</td>
+                                    <td style="padding: 8px; text-align: right; border: 1px solid #ddd;">${salarioBase.toFixed(2)}</td>
+                                </tr>
+                                ${funcionario.horas_extras > 0 ? `
+                                <tr>
+                                    <td style="padding: 8px; border: 1px solid #ddd;">Horas Extras (${funcionario.horas_extras}h)</td>
+                                    <td style="padding: 8px; text-align: right; border: 1px solid #ddd;">${totalHorasExtras.toFixed(2)}</td>
+                                </tr>` : ''}
+                                ${funcionario.vale_refeicao > 0 ? `
+                                <tr>
+                                    <td style="padding: 8px; border: 1px solid #ddd;">Vale Refeição</td>
+                                    <td style="padding: 8px; text-align: right; border: 1px solid #ddd;">${valeRefeicaoMensal.toFixed(2)}</td>
+                                </tr>` : ''}
+                                <tr style="background: #f0f0f0; font-weight: bold;">
+                                    <td style="padding: 8px; border: 1px solid #333;">TOTAL DE PROVENTOS</td>
+                                    <td style="padding: 8px; text-align: right; border: 1px solid #333;">${proventos.toFixed(2)}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+                            <thead>
+                                <tr style="background: #333; color: white;">
+                                    <th style="padding: 10px; text-align: left; border: 1px solid #333;">DESCONTOS</th>
+                                    <th style="padding: 10px; text-align: right; border: 1px solid #333;">VALOR (R$)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td style="padding: 8px; border: 1px solid #ddd;">INSS</td>
+                                    <td style="padding: 8px; text-align: right; border: 1px solid #ddd;">${inss.toFixed(2)}</td>
+                                </tr>
+                                ${irrf > 0 ? `
+                                <tr>
+                                    <td style="padding: 8px; border: 1px solid #ddd;">IRRF</td>
+                                    <td style="padding: 8px; text-align: right; border: 1px solid #ddd;">${irrf.toFixed(2)}</td>
+                                </tr>` : ''}
+                                ${valeTransporte > 0 ? `
+                                <tr>
+                                    <td style="padding: 8px; border: 1px solid #ddd;">Vale Transporte (6%)</td>
+                                    <td style="padding: 8px; text-align: right; border: 1px solid #ddd;">${valeTransporte.toFixed(2)}</td>
+                                </tr>` : ''}
+                                ${funcionario.plano_saude > 0 ? `
+                                <tr>
+                                    <td style="padding: 8px; border: 1px solid #ddd;">Plano de Saúde</td>
+                                    <td style="padding: 8px; text-align: right; border: 1px solid #ddd;">${funcionario.plano_saude.toFixed(2)}</td>
+                                </tr>` : ''}
+                                ${funcionario.faltas > 0 ? `
+                                <tr>
+                                    <td style="padding: 8px; border: 1px solid #ddd;">Faltas (${funcionario.faltas} dias)</td>
+                                    <td style="padding: 8px; text-align: right; border: 1px solid #ddd;">${descontoFaltas.toFixed(2)}</td>
+                                </tr>` : ''}
+                                <tr style="background: #f0f0f0; font-weight: bold;">
+                                    <td style="padding: 8px; border: 1px solid #333;">TOTAL DE DESCONTOS</td>
+                                    <td style="padding: 8px; text-align: right; border: 1px solid #333;">${descontos.toFixed(2)}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div style="background: #2563eb; color: white; padding: 15px; text-align: center; border-radius: 5px; margin-top: 20px;">
+                            <p style="margin: 0; font-size: 18px; font-weight: bold;">SALÁRIO LÍQUIDO: R$ ${salarioLiquido.toFixed(2)}</p>
+                        </div>
+
+                        <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd; text-align: center;">
+                            <p style="font-size: 11px; color: #666; margin: 5px 0;">${config.footer_text || defaultConfig.footer_text}</p>
+                            <p style="font-size: 10px; color: #999; margin: 5px 0;">© 2025 Guilherme Pereira - Todos os direitos reservados</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            printArea.classList.remove('hidden');
+            window.print();
+            printArea.classList.add('hidden');
+        }
+
+        async function confirmarExclusao(funcionarioId) {
+            const funcionario = allData.find(item => item.id === funcionarioId && item.tipo === 'funcionario');
+            
+            if (!funcionario) return;
+
+            const card = document.querySelector(`#listaFuncionarios [data-id="${funcionarioId}"]`);
+            const buttonsDiv = card.querySelector('.flex.gap-2');
+            
+            buttonsDiv.innerHTML = `
+                <button onclick="excluirFuncionario('${funcionarioId}')" class="bg-red-700 hover:bg-red-800 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                    ✓ Confirmar Exclusão
+                </button>
+                <button onclick="cancelarExclusao('${funcionarioId}')" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                    ✗ Cancelar
+                </button>
+            `;
+        }
+
+        async function excluirFuncionario(funcionarioId) {
+            const funcionario = allData.find(item => item.id === funcionarioId && item.tipo === 'funcionario');
+            
+            if (!funcionario || !window.dataSdk) return;
+
+            const card = document.querySelector(`#listaFuncionarios [data-id="${funcionarioId}"]`);
+            const buttonsDiv = card.querySelector('.flex.gap-2');
+            buttonsDiv.innerHTML = '<div class="loading-spinner"></div>';
+
+            const result = await window.dataSdk.delete(funcionario);
+            
+            if (result.isOk) {
+                showMessage("Funcionário excluído com sucesso!", "success");
+            } else {
+                showMessage("Erro ao excluir funcionário. Tente novamente.", "error");
+                cancelarExclusao(funcionarioId);
+            }
+        }
+
+        function cancelarExclusao(funcionarioId) {
+            const card = document.querySelector(`#listaFuncionarios [data-id="${funcionarioId}"]`);
+            const buttonsDiv = card.querySelector('.flex.gap-2');
+            
+            buttonsDiv.innerHTML = `
+                <button onclick="gerarContracheque('${funcionarioId}')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                    📄 Contracheque
+                </button>
+                <button onclick="confirmarExclusao('${funcionarioId}')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                    🗑️ Excluir
+                </button>
+            `;
+        }
+
+        async function atualizarDadosCorporativos() {
+            const funcionarios = allData.filter(item => item.tipo === 'funcionario');
+            
+            if (funcionarios.length === 0) {
+                document.getElementById('totalFuncionarios').textContent = '0';
+                document.getElementById('folhaPagamento').textContent = 'R$ 0,00';
+                document.getElementById('totalINSS').textContent = 'R$ 0,00';
+                document.getElementById('totalFGTS').textContent = 'R$ 0,00';
+                document.getElementById('salarioMedio').textContent = 'R$ 0,00';
+                document.getElementById('totalHorasExtras').textContent = '0h';
+                document.getElementById('totalBeneficios').textContent = 'R$ 0,00';
+                document.getElementById('departamentosContainer').innerHTML = '<p class="text-gray-500 text-center py-4">Nenhum dado disponível</p>';
+                return;
+            }
+
+            document.getElementById('totalFuncionarios').textContent = funcionarios.length;
+
+            let folhaTotal = 0;
+            let inssTotal = 0;
+            let fgtsTotal = 0;
+            let horasExtrasTotal = 0;
+            let beneficiosTotal = 0;
+            const departamentos = {};
+
+            funcionarios.forEach(func => {
+                const salarioBase = func.salario_base;
+                const valorHoraExtra = (salarioBase / 220) * 1.5;
+                const totalHorasExtras = valorHoraExtra * func.horas_extras;
+                const valeRefeicaoMensal = func.vale_refeicao * 22;
+                
+                const proventos = salarioBase + totalHorasExtras + valeRefeicaoMensal;
+                const inss = calcularINSS(salarioBase);
+                const irrf = calcularIRRF(salarioBase, inss, func.dependentes);
+                const valeTransporte = func.vale_transporte ? salarioBase * 0.06 : 0;
+                const descontoFaltas = (salarioBase / 30) * func.faltas;
+                const descontos = inss + irrf + valeTransporte + func.plano_saude + descontoFaltas;
+                const salarioLiquido = proventos - descontos;
+
+                folhaTotal += salarioLiquido;
+                inssTotal += salarioBase * 0.20;
+                fgtsTotal += salarioBase * 0.08;
+                horasExtrasTotal += func.horas_extras;
+                beneficiosTotal += valeRefeicaoMensal + func.plano_saude;
+
+                if (!departamentos[func.departamento]) {
+                    departamentos[func.departamento] = {
+                        count: 0,
+                        salarioTotal: 0
+                    };
+                }
+                departamentos[func.departamento].count++;
+                departamentos[func.departamento].salarioTotal += salarioBase;
+            });
+
+            document.getElementById('folhaPagamento').textContent = `R$ ${folhaTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            document.getElementById('totalINSS').textContent = `R$ ${inssTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            document.getElementById('totalFGTS').textContent = `R$ ${fgtsTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+            const salarioMedio = folhaTotal / funcionarios.length;
+            document.getElementById('salarioMedio').textContent = `R$ ${salarioMedio.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            document.getElementById('totalHorasExtras').textContent = `${horasExtrasTotal}h`;
+            document.getElementById('totalBeneficios').textContent = `R$ ${beneficiosTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+            const departamentosHTML = Object.entries(departamentos).map(([dept, data]) => {
+                const percentual = (data.count / funcionarios.length) * 100;
+                return `
+                    <div class="bg-white rounded-lg p-4 border border-gray-200">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="font-semibold text-gray-800">${dept}</span>
+                            <span class="text-sm text-gray-600">${data.count} funcionário${data.count > 1 ? 's' : ''}</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3 mb-2">
+                            <div class="bg-blue-600 h-3 rounded-full" style="width: ${percentual}%"></div>
+                        </div>
+                        <div class="flex justify-between text-sm text-gray-600">
+                            <span>${percentual.toFixed(1)}%</span>
+                            <span>R$ ${data.salarioTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('departamentosContainer').innerHTML = departamentosHTML;
+        }
+
+        function renderPainelGerente() {
+            const licencas = allData.filter(item => item.tipo === 'licenca');
+            const hoje = new Date();
+            hoje.setHours(0, 0, 0, 0);
+
+            const pendentes = licencas.filter(l => l.status === 'pendente');
+            renderGerentePendentes(pendentes);
+
+            const aprovadas = licencas.filter(l => {
+                if (l.status !== 'aprovada') return false;
+                const dataFim = new Date(l.data_fim);
+                dataFim.setHours(0, 0, 0, 0);
+                return dataFim >= hoje;
+            });
+            renderGerenteEquipeSai(aprovadas);
+
+            const rejeitadas = licencas.filter(l => l.status === 'rejeitada');
+            renderGerenteFolhasRejeitadas(rejeitadas);
+        }
+
+        function renderGerentePendentes(licencas) {
+            const container = document.getElementById('gerenteLicencasPendentes');
+            
+            if (licencas.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8">Nenhum pedido de licença pendente.</p>';
+                return;
+            }
+
+            container.innerHTML = licencas.map(lic => {
+                const dataInicio = new Date(lic.data_inicio).toLocaleDateString('pt-BR');
+                const dataFim = new Date(lic.data_fim).toLocaleDateString('pt-BR');
+                const dias = Math.ceil((new Date(lic.data_fim) - new Date(lic.data_inicio)) / (1000 * 60 * 60 * 24)) + 1;
+                
+                return `
+                    <div class="border-2 border-orange-300 bg-orange-50 rounded-lg p-4" data-id="${lic.id}">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex-1">
+                                <h4 class="text-lg font-bold text-gray-800">${lic.nome}</h4>
+                                <p class="text-gray-600">${lic.cargo} - ${lic.departamento}</p>
+                            </div>
+                            <span class="bg-orange-500 text-white px-3 py-1 rounded-full text-sm font-medium">⏳ Pendente</span>
+                        </div>
+                        <div class="bg-white rounded-lg p-3 mb-3">
+                            <p class="text-sm text-gray-600"><strong>Tipo:</strong> ${lic.tipo_licenca}</p>
+                            <p class="text-sm text-gray-600"><strong>Período:</strong> ${dataInicio} até ${dataFim} (${dias} dias)</p>
+                            ${lic.motivo ? `<p class="text-sm text-gray-600 mt-2"><strong>Motivo:</strong> ${lic.motivo}</p>` : ''}
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="aprovarLicencaGerente('${lic.id}')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex-1">
+                                ✅ Aprovar
+                            </button>
+                            <button onclick="rejeitarLicencaGerente('${lic.id}')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex-1">
+                                ❌ Rejeitar
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderGerenteEquipeSai(licencas) {
+            const container = document.getElementById('gerenteEquipeSai');
+            
+            if (licencas.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8">Nenhum funcionário em licença no momento.</p>';
+                return;
+            }
+
+            container.innerHTML = licencas.map(lic => {
+                const dataInicio = new Date(lic.data_inicio).toLocaleDateString('pt-BR');
+                const dataFim = new Date(lic.data_fim).toLocaleDateString('pt-BR');
+                const hoje = new Date();
+                hoje.setHours(0, 0, 0, 0);
+                const dataInicioObj = new Date(lic.data_inicio);
+                dataInicioObj.setHours(0, 0, 0, 0);
+                const dataFimObj = new Date(lic.data_fim);
+                dataFimObj.setHours(0, 0, 0, 0);
+                
+                const diasRestantes = Math.ceil((dataFimObj - hoje) / (1000 * 60 * 60 * 24));
+                const emLicenca = hoje >= dataInicioObj && hoje <= dataFimObj;
+                
+                return `
+                    <div class="border-2 border-blue-300 bg-blue-50 rounded-lg p-4">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex-1">
+                                <h4 class="text-lg font-bold text-gray-800">${lic.nome}</h4>
+                                <p class="text-gray-600">${lic.cargo} - ${lic.departamento}</p>
+                            </div>
+                            <span class="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-medium">
+                                ${emLicenca ? '🚪 Em Licença' : '📅 Programada'}
+                            </span>
+                        </div>
+                        <div class="bg-white rounded-lg p-3">
+                            <p class="text-sm text-gray-600"><strong>Tipo:</strong> ${lic.tipo_licenca}</p>
+                            <p class="text-sm text-gray-600"><strong>Período:</strong> ${dataInicio} até ${dataFim}</p>
+                            ${emLicenca ? `<p class="text-sm text-blue-600 font-semibold mt-2">⏱️ ${diasRestantes} dia${diasRestantes !== 1 ? 's' : ''} restante${diasRestantes !== 1 ? 's' : ''}</p>` : `<p class="text-sm text-gray-600 mt-2">Inicia em ${dataInicio}</p>`}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderGerenteFolhasRejeitadas(licencas) {
+            const container = document.getElementById('gerenteFolhasRejeitadas');
+            
+            if (licencas.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8">Nenhuma licença rejeitada.</p>';
+                return;
+            }
+
+            container.innerHTML = licencas.map(lic => {
+                const dataInicio = new Date(lic.data_inicio).toLocaleDateString('pt-BR');
+                const dataFim = new Date(lic.data_fim).toLocaleDateString('pt-BR');
+                const dias = Math.ceil((new Date(lic.data_fim) - new Date(lic.data_inicio)) / (1000 * 60 * 60 * 24)) + 1;
+                
+                return `
+                    <div class="border-2 border-red-300 bg-red-50 rounded-lg p-4">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex-1">
+                                <h4 class="text-lg font-bold text-gray-800">${lic.nome}</h4>
+                                <p class="text-gray-600">${lic.cargo} - ${lic.departamento}</p>
+                            </div>
+                            <span class="bg-red-600 text-white px-3 py-1 rounded-full text-sm font-medium">❌ Rejeitada</span>
+                        </div>
+                        <div class="bg-white rounded-lg p-3">
+                            <p class="text-sm text-gray-600"><strong>Tipo:</strong> ${lic.tipo_licenca}</p>
+                            <p class="text-sm text-gray-600"><strong>Período:</strong> ${dataInicio} até ${dataFim} (${dias} dias)</p>
+                            ${lic.motivo ? `<p class="text-sm text-gray-600 mt-2"><strong>Motivo:</strong> ${lic.motivo}</p>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function aprovarLicencaGerente(licencaId) {
+            const licenca = allData.find(item => item.id === licencaId && item.tipo === 'licenca');
+            if (!licenca || !window.dataSdk) return;
+
+            const card = document.querySelector(`#gerenteLicencasPendentes [data-id="${licencaId}"]`);
+            const buttonsDiv = card.querySelector('.flex.gap-2');
+            buttonsDiv.innerHTML = '<div class="loading-spinner mx-auto"></div>';
+
+            licenca.status = 'aprovada';
+            const result = await window.dataSdk.update(licenca);
+            
+            if (result.isOk) {
+                showMessage("Licença aprovada com sucesso!", "success");
+                renderPainelGerente();
+            } else {
+                showMessage("Erro ao aprovar licença. Tente novamente.", "error");
+                licenca.status = 'pendente';
+                renderPainelGerente();
+            }
+        }
+
+        async function rejeitarLicencaGerente(licencaId) {
+            const licenca = allData.find(item => item.id === licencaId && item.tipo === 'licenca');
+            if (!licenca || !window.dataSdk) return;
+
+            const card = document.querySelector(`#gerenteLicencasPendentes [data-id="${licencaId}"]`);
+            const buttonsDiv = card.querySelector('.flex.gap-2');
+            buttonsDiv.innerHTML = '<div class="loading-spinner mx-auto"></div>';
+
+            licenca.status = 'rejeitada';
+            const result = await window.dataSdk.update(licenca);
+            
+            if (result.isOk) {
+                showMessage("Licença rejeitada.", "success");
+                renderPainelGerente();
+            } else {
+                showMessage("Erro ao rejeitar licença. Tente novamente.", "error");
+                licenca.status = 'pendente';
+                renderPainelGerente();
+            }
+        }
+
+        function showMessage(message, type) {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white ${type === 'success' ? 'bg-green-600' : 'bg-red-600'} z-50`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+
+        init();
+    </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9a039021e4e8f61a',t:'MTc2MzQyNzk2My4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
